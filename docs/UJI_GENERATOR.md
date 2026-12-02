@@ -14,7 +14,8 @@ ESP32 mengirim data tiap 2 detik ke `POST /api/ingest`:
 ```
 
 `gen_voltage` dalam volt (0–30), `gen_current` dalam ampere (−5 sampai 5, boleh tidak dikirim,
-dianggap 0), `rssi` dalam dBm (boleh tidak dikirim). Header `x-api-key` wajib berisi kunci API.
+dianggap 0), `rssi` dalam dBm (boleh tidak dikirim). `lamp_on` (0/1) dan `ldr` (0–4095) opsional,
+dipakai untuk status kontrol lampu. Header `x-api-key` wajib berisi kunci API.
 
 Sketch untuk Arduino IDE: `firmware/esp32_tegangan_generator/esp32_tegangan_generator.ino`
 (library "Adafruit INA219"). Isi `WIFI_SSID`, `WIFI_PASS`, `SERVER_URL` (IP laptop dari langkah 3),
@@ -127,9 +128,22 @@ Data juga bisa dicek langsung di browser:
 - Grafik tegangan baterai dengan pilihan 1 / 10 / 60 menit, ringkasan min, rata-rata, maks,
   daya maks (W + mW), dan jumlah data untuk rentang yang dipilih.
 - **Unduh CSV**: file `monitor-baterai-YYYYMMDD-HHmm.csv` dengan kolom
-  `tegangan_baterai_V;arus_baterai_mA;daya_baterai_mW;rssi_dBm`. Pemisah titik koma dan koma
-  desimal, jadi langsung terbagi rapi per kolom di Excel berbahasa Indonesia.
+  `tegangan_baterai_V;arus_baterai_mA;daya_baterai_mW;rssi_dBm;lampu;ldr`. Pemisah titik koma dan
+  koma desimal, jadi langsung terbagi rapi per kolom di Excel berbahasa Indonesia.
 - Halaman berhenti mengambil data saat tab tidak terlihat, dan lanjut lagi saat dibuka.
+
+## 6b. Kontrol Lampu Otomatis
+
+- Kartu **Kontrol Lampu** di Beranda: mode **Auto (gelap)** / **Selalu ON** / **Selalu OFF**, plus
+  slider **Ambang cahaya**. Perubahan hanya lewat PIN admin; alat menerapkannya dalam ±2 detik
+  lewat response `/api/ingest`.
+- **LDR** di GPIO34 (pembagi 3V3 – LDR – GPIO34 – 10 kΩ – GND); gelap = nilai ADC tinggi.
+- **Relay** di GPIO25; relay 5 V optocoupler, kontak memutus +12 V LED. Jika modul relay aktif-LOW,
+  ubah `RELAY_ACTIVE_LOW = true` di firmware.
+- Mode Auto: gelap → relay ON, terang → relay OFF, dengan histeresis 150.
+- Kontrol lampu tetap berjalan walau INA219 tidak terdeteksi; payload dikirim dengan V/I = 0.
+- Tidak ada jadwal shalat/jam untuk lampu.
+- LED yang disarankan: 12 V 2835 4,8 W/m, 3 m (14,4 W / 1,2 A), boost 12 V ≥3 A, fuse 3 A.
 
 ## 7. Buka dari internet dengan Cloudflare Quick Tunnel
 
