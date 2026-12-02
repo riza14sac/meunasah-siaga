@@ -78,12 +78,18 @@ export async function getStatus(db: Client, nowMs: number): Promise<StatusRespon
   const settings = toSettings(settingsRes.rows[0]);
   let reading = readingRes.rows[0] ? toReading(readingRes.rows[0]) : null;
   let dataSource: StatusDataSource = reading ? "full" : "none";
-  if (!reading) {
-    // Generator-only uploads land in `device_readings`; reuse them so Beranda is not blank.
+  let lampOn: number | null = null;
+  let ldr: number | null = null;
+  if (reading) {
+    lampOn = reading.lamp1_pct > 0 || reading.lamp2_pct > 0 ? 1 : 0;
+  } else {
+    // A compact upload lands in `device_readings`; reuse it so Beranda is not blank.
     const device = await latestDeviceReading(db);
     if (device) {
       reading = readingFromDevice(device, settings.mode);
       dataSource = "generator-only";
+      lampOn = device.lamp_on;
+      ldr = device.ldr;
     }
   }
   const schedule = toActiveSchedule(profileRes, slotsRes);
@@ -94,8 +100,8 @@ export async function getStatus(db: Client, nowMs: number): Promise<StatusRespon
     server_time: new Date(nowMs).toISOString(),
     data_source: dataSource,
     lamp_mode: settings.lamp_mode,
-    lamp_on: null,
-    ldr: null,
+    lamp_on: lampOn,
+    ldr,
     device: toDeviceStatus(deviceRes.rows[0], nowMs) ?? deviceFromReading(reading, nowMs),
     reading,
     // Battery-derived values are only meaningful for a full payload.

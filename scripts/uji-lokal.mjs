@@ -294,6 +294,25 @@ check("lamp_mode invalid -> 400", r.status === 400, r.json);
 r = await call("PATCH", "/api/settings", { body: { ldr_threshold: 5000 }, auth: true });
 check("ldr_threshold invalid -> 400", r.status === 400, r.json);
 
+r = await call("POST", "/api/ingest", {
+  body: { device_id: "ms-01", gen_voltage: 3.8, gen_current: 0.012, rssi: -50, lamp_on: 1, ldr: 2100 },
+  key: KEY,
+});
+check("ingest ringkas + lamp_on/ldr", r.status === 200, r);
+check("response berisi lamp_mode", r.json?.lamp_mode === "on", r.json);
+check("response berisi ldr_threshold", r.json?.ldr_threshold === 1800, r.json);
+r = await call("GET", "/api/device/latest");
+check("latest punya lamp_on/ldr", r.json?.reading?.lamp_on === 1 && r.json?.reading?.ldr === 2100, r.json);
+r = await call("GET", "/api/status");
+check("status punya lamp_mode", r.json?.lamp_mode === "on", r.json);
+r = await call("POST", "/api/ingest", {
+  body: { device_id: "ms-01", gen_voltage: 3.8, gen_current: 0, rssi: -50, lamp_on: 0, ldr: 5000 },
+  key: KEY,
+});
+check("ldr 5000 -> 400", r.status === 400, r.json);
+const csv = await call("GET", "/api/device/export?minutes=60");
+check("CSV punya kolom lampu;ldr", csv.text.includes("lampu;ldr"), csv.text.slice(0, 200));
+
 if (process.env.KEEP_SESSION !== "1") {
   console.log("11. Hapus sesi");
   r = await call("DELETE", `/api/test-sessions/${sid}`, { auth: true });

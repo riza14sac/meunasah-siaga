@@ -31,7 +31,13 @@ export const POST = route(async (request: NextRequest) => {
 
   if (!isFullPayload(body)) {
     const id = await insertDeviceReading(db, parseDeviceReading(body), now);
-    return NextResponse.json({ ok: true, id });
+    const settings = await getSettings(db);
+    return NextResponse.json({
+      ok: true,
+      id,
+      lamp_mode: settings.lamp_mode,
+      ldr_threshold: settings.ldr_threshold,
+    });
   }
 
   const payload = parseIngest(body, now);
@@ -42,7 +48,14 @@ export const POST = route(async (request: NextRequest) => {
     payload.tsMs === null
       ? await insertDeviceReading(
           db,
-          { device_id: payload.device_id, gen_voltage: payload.gen_voltage, gen_current: payload.gen_current ?? 0, rssi: payload.rssi },
+          {
+            device_id: payload.device_id,
+            gen_voltage: payload.gen_voltage,
+            gen_current: payload.gen_current ?? 0,
+            rssi: payload.rssi,
+            lamp_on: null,
+            ldr: null,
+          },
           now
         )
       : null;

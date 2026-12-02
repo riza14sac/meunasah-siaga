@@ -182,6 +182,10 @@ export interface DeviceReading {
   /** Watt, gen_voltage × gen_current computed by the server. */
   gen_power: number;
   rssi: number | null;
+  /** Relay state reported by the device: 0/1, or null for older rows. */
+  lamp_on: number | null;
+  /** Raw LDR ADC value reported by the device, or null for older rows. */
+  ldr: number | null;
 }
 
 export interface DeviceLatestResponse {

@@ -28,6 +28,8 @@ export function buildDeviceConfig(settings: Settings, slots: readonly ScheduleSl
     auto_dim: settings.auto_dim,
     deep_sleep: settings.deep_sleep,
     adzan: settings.adzan,
+    lamp_mode: settings.lamp_mode,
+    ldr_threshold: settings.ldr_threshold,
     schedule: slots.map((s) => ({
       prayer: s.prayer,
       time: s.time,
