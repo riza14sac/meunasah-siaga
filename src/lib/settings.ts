@@ -5,11 +5,12 @@ import { ValidationError } from "./http";
 import { optionalBooleanField, optionalNumberField, type Body } from "./validate";
 
 export const SETTINGS_SQL = `SELECT mode, reserve_min, max_brightness, zone1_enabled, zone2_enabled,
-  auto_dim, notify, deep_sleep, adzan FROM system_settings WHERE id = 1`;
+  auto_dim, notify, deep_sleep, adzan, lamp_mode, ldr_threshold FROM system_settings WHERE id = 1`;
 
 const FLAGS = ["zone1_enabled", "zone2_enabled", "auto_dim", "notify", "deep_sleep", "adzan"] as const;
 
 export function toSettings(r: Row): Settings {
+  const lampMode = str(r.lamp_mode);
   return {
     mode: str(r.mode) === "simulasi" ? "simulasi" : "real",
     reserve_min: num(r.reserve_min),
@@ -20,6 +21,8 @@ export function toSettings(r: Row): Settings {
     notify: bool(r.notify),
     deep_sleep: bool(r.deep_sleep),
     adzan: bool(r.adzan),
+    lamp_mode: lampMode === "on" || lampMode === "off" ? lampMode : "auto",
+    ldr_threshold: num(r.ldr_threshold),
   };
 }
 
@@ -45,6 +48,19 @@ export function parseSettingsPatch(body: Body): Partial<Settings> {
     unit: "%",
   });
   if (brightness !== undefined) patch.max_brightness = brightness;
+  if (body.lamp_mode !== undefined) {
+    if (body.lamp_mode !== "auto" && body.lamp_mode !== "on" && body.lamp_mode !== "off") {
+      throw new ValidationError("lamp_mode harus 'auto', 'on', atau 'off'");
+    }
+    patch.lamp_mode = body.lamp_mode;
+  }
+  const threshold = optionalNumberField(body, "ldr_threshold", {
+    min: 100,
+    max: 4000,
+    integer: true,
+    label: "Ambang cahaya",
+  });
+  if (threshold !== undefined) patch.ldr_threshold = threshold;
   for (const key of FLAGS) {
     const value = optionalBooleanField(body, key);
     if (value !== undefined) patch[key] = value;

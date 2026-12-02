@@ -1,4 +1,5 @@
 export type Mode = "real" | "simulasi";
+export type LampMode = "auto" | "on" | "off";
 export type PrayerKey = "subuh" | "zuhur" | "ashar" | "maghrib" | "isya";
 export type Priority = "rendah" | "sedang" | "tinggi";
 export type BlackoutOutcome = "bertahan" | "gagal" | "siang";
@@ -70,6 +71,8 @@ export interface Settings {
   notify: boolean;
   deep_sleep: boolean;
   adzan: boolean;
+  lamp_mode: LampMode;
+  ldr_threshold: number;
 }
 
 export interface DeviceStatus {
@@ -154,6 +157,9 @@ export interface StatusResponse {
   mode: Mode;
   server_time: string;
   data_source: StatusDataSource;
+  lamp_mode: LampMode;
+  lamp_on: number | null;
+  ldr: number | null;
   device: DeviceStatus | null;
   reading: Reading | null;
   charge_power_w: number | null;

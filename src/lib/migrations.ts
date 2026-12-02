@@ -157,4 +157,15 @@ export const migrations: Migration[] = [
       "CREATE INDEX IF NOT EXISTS idx_device_readings_ts ON device_readings (ts)",
     ],
   },
+  {
+    version: 3,
+    // Lamp control: mode + LDR threshold on settings, and the compact reading's
+    // reported lamp state / light level. Old rows keep NULL lamp columns.
+    statements: () => [
+      "ALTER TABLE system_settings ADD COLUMN lamp_mode TEXT NOT NULL DEFAULT 'auto'",
+      "ALTER TABLE system_settings ADD COLUMN ldr_threshold INTEGER NOT NULL DEFAULT 1800",
+      "ALTER TABLE device_readings ADD COLUMN lamp_on INTEGER",
+      "ALTER TABLE device_readings ADD COLUMN ldr INTEGER",
+    ],
+  },
 ];

@@ -93,6 +93,9 @@ export async function getStatus(db: Client, nowMs: number): Promise<StatusRespon
     mode: settings.mode,
     server_time: new Date(nowMs).toISOString(),
     data_source: dataSource,
+    lamp_mode: settings.lamp_mode,
+    lamp_on: null,
+    ldr: null,
     device: toDeviceStatus(deviceRes.rows[0], nowMs) ?? deviceFromReading(reading, nowMs),
     reading,
     // Battery-derived values are only meaningful for a full payload.

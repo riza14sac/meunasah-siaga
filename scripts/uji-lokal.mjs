@@ -283,8 +283,19 @@ for (let i = 0; i < 5; i++) await call("POST", "/api/auth/pin", { body: { pin: "
 r = await call("POST", "/api/auth/pin", { body: { pin: PIN }, headers: { "x-forwarded-for": "10.9.9.9" } });
 check("percobaan ke-6 -> 429 walau PIN benar", r.status === 429, r.json);
 
+console.log("10. Lampu otomatis");
+r = await call("GET", "/api/settings");
+check("lamp_mode default auto", r.json?.lamp_mode === "auto", r.json);
+check("ldr_threshold default 1800", r.json?.ldr_threshold === 1800, r.json);
+r = await call("PATCH", "/api/settings", { body: { lamp_mode: "on" }, auth: true });
+check("set lamp_mode on", r.status === 200 && r.json?.lamp_mode === "on", r.json);
+r = await call("PATCH", "/api/settings", { body: { lamp_mode: "ngawur" }, auth: true });
+check("lamp_mode invalid -> 400", r.status === 400, r.json);
+r = await call("PATCH", "/api/settings", { body: { ldr_threshold: 5000 }, auth: true });
+check("ldr_threshold invalid -> 400", r.status === 400, r.json);
+
 if (process.env.KEEP_SESSION !== "1") {
-  console.log("10. Hapus sesi");
+  console.log("11. Hapus sesi");
   r = await call("DELETE", `/api/test-sessions/${sid}`, { auth: true });
   check("hapus sesi", r.status === 200, r.json);
 }
