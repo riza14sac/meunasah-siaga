@@ -2,7 +2,8 @@
   MEUNASAH-SIAGA - Monitor baterai + kontrol lampu otomatis
   Kelompok 07 TIK306
 
-  Papan   : ESP32 DevKit (atau ESP32-C3 Super Mini, ganti SDA_PIN / SCL_PIN di bawah)
+  Papan   : ESP32 DevKit. ESP32-C3 Super Mini: ganti SDA/SCL DAN RELAY_PIN/LDR_PIN
+            (GPIO25/34 tidak tersedia di C3).
   Sensor  : INA219 (0x40) di jalur baterai, LDR di GPIO34, relay di GPIO25.
   Library : "Adafruit INA219" (pasang lewat Library Manager)
             WiFi.h dan HTTPClient.h sudah bawaan board ESP32
@@ -13,7 +14,8 @@
     INA219 SDA  -> ESP32 SDA_PIN
     INA219 SCL  -> ESP32 SCL_PIN
     INA219 VIN+ / VIN- -> jalur baterai (seri)
-    LDR         -> 3V3 -- LDR -- GPIO34 -- 10k -- GND
+    LDR         -> 3V3 -- 10k -- GPIO34 -- LDR -- GND
+                   (gelap = LDR hambatan tinggi = ADC tinggi)
     Relay IN    -> GPIO25
     Relay VCC   -> 5 V (modul powerbank)
     Relay GND   -> GND (sama dengan ESP32)
@@ -22,7 +24,7 @@
     LED -       -> GND
 
   Cara kerja:
-    - INA219 dibaca tiap 200 ms, dirata-rata, dikirim tiap INTERVAL_KIRIM_MS.
+    - INA219 dibaca tiap 200 ms, difilter median-3, dirata-rata, dikirim tiap 2 detik.
     - LDR dibaca tiap 500 ms; mode auto: gelap -> relay ON, terang -> relay OFF.
     - Mode (auto/on/off) dan threshold diterima dari response /api/ingest.
     - Jika INA219 gagal, kontrol lampu tetap jalan dan payload dikirim dengan V/I = 0.
@@ -49,13 +51,14 @@ const char* API_KEY = "ISI_DEVICE_API_KEY";
 
 const char* DEVICE_ID = "ms-01";
 
-// ESP32 DevKit: SDA 21, SCL 22.  ESP32-C3 Super Mini: contoh SDA 4, SCL 5.
+// ESP32 DevKit: SDA 21, SCL 22.  ESP32-C3 Super Mini: SDA 4, SCL 5, dan ganti RELAY/LDR.
 const int SDA_PIN = 21;
 const int SCL_PIN = 22;
 
 const int RELAY_PIN = 25;
 const int LDR_PIN = 34;
-// Banyak modul relay aktif-LOW (IN=LOW -> relay ON). Ubah jika modulmu aktif-HIGH.
+// Set true jika modul relay aktif-LOW (IN=LOW -> relay ON).
+// Set false jika modul relay aktif-HIGH. Ukur/tes sebelum dipakai.
 const bool RELAY_ACTIVE_LOW = false;
 
 const unsigned long INTERVAL_BACA_MS  = 200;    // baca INA219
@@ -68,8 +71,6 @@ const float V_MIN = 2.5;
 const float V_MAX = 4.3;
 const float I_MIN = -5.0;
 const float I_MAX = 5.0;
-const float MAX_STEP_V = 0.5;
-const float MAX_STEP_I = 1.0;
 const int LDR_HYSTERESIS = 150;
 const int LDR_THRESHOLD_DEFAULT = 1800;
 
@@ -78,12 +79,17 @@ bool inaSiap = false;
 
 float jumlahV = 0, jumlahA = 0;
 int jumlahSampel = 0;
-float terakhirV = -1, terakhirA = 0;
+
+// Filter median-3: spike tunggal dibuang, perubahan beban yang bertahan lolos.
+float bufV[3] = {0, 0, 0};
+float bufI[3] = {0, 0, 0};
+bool bufInit = false;
 
 String lampMode = "auto";
 int ldrThreshold = LDR_THRESHOLD_DEFAULT;
 int ldrValue = 0;
 bool lampOn = false;
+bool wifiDilaporkan = false;
 
 unsigned long bootMs = 0;
 unsigned long terakhirBaca = 0;
@@ -95,28 +101,40 @@ void setRelay(bool on) {
   digitalWrite(RELAY_PIN, RELAY_ACTIVE_LOW ? (on ? LOW : HIGH) : (on ? HIGH : LOW));
 }
 
-void sambungWiFi() {
-  Serial.printf("Menyambung ke WiFi \"%s\" ...\n", WIFI_SSID);
+void mulaiWiFi() {
   WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_SSID, WIFI_PASS);
-  unsigned long mulai = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - mulai < 15000) {
-    delay(300);
-    Serial.print(".");
-  }
-  Serial.println();
-  if (WiFi.status() == WL_CONNECTED) {
-    Serial.printf("WiFi tersambung. IP ESP32: %s, sinyal %d dBm\n",
-                  WiFi.localIP().toString().c_str(), (int)WiFi.RSSI());
-  } else {
-    Serial.println("WiFi belum tersambung, nanti dicoba lagi.");
-  }
+  Serial.println("WiFi: mulai menyambung...");
 }
 
 int readLdr() {
   long sum = 0;
   for (int i = 0; i < 5; i++) sum += analogRead(LDR_PIN);
   return sum / 5;
+}
+
+float median3(const float a[3]) {
+  float x = a[0], y = a[1], z = a[2];
+  if ((x <= y && y <= z) || (z <= y && y <= x)) return y;
+  if ((y <= x && x <= z) || (z <= x && x <= y)) return x;
+  return z;
+}
+
+void pushRaw(float v, float i) {
+  if (!bufInit) {
+    for (int k = 0; k < 3; k++) {
+      bufV[k] = v;
+      bufI[k] = i;
+    }
+    bufInit = true;
+    return;
+  }
+  bufV[0] = bufV[1];
+  bufV[1] = bufV[2];
+  bufV[2] = v;
+  bufI[0] = bufI[1];
+  bufI[1] = bufI[2];
+  bufI[2] = i;
 }
 
 void applyLamp(int ldr) {
@@ -131,9 +149,12 @@ void applyLamp(int ldr) {
   } else if (lampMode == "off") {
     lampOn = false;
   } else {
-    // Gelap = nilai ADC tinggi (LDR di sisi 3V3).
-    if (ldr >= ldrThreshold + LDR_HYSTERESIS) lampOn = true;
-    else if (ldr <= ldrThreshold - LDR_HYSTERESIS) lampOn = false;
+    // Gelap = nilai ADC tinggi (10k di atas, LDR ke GND). Clamp agar threshold
+    // di ujung rentang tidak membuat auto mustahil.
+    int onAt = min(ldrThreshold + LDR_HYSTERESIS, 4095);
+    int offAt = max(ldrThreshold - LDR_HYSTERESIS, 0);
+    if (ldr >= onAt) lampOn = true;
+    else if (ldr <= offAt) lampOn = false;
   }
   setRelay(lampOn);
 }
@@ -151,7 +172,7 @@ void parseConfig(const String &resp) {
   int t = resp.indexOf("\"ldr_threshold\":");
   if (t >= 0) {
     int v = resp.substring(t + 16).toInt();
-    if (v >= 100 && v <= 4000) ldrThreshold = v;
+    if (v >= 250 && v <= 3900) ldrThreshold = v;
   }
 }
 
@@ -177,7 +198,7 @@ int kirimKeWeb(float volt, float amp, int ldr) {
   }
   if (!siap) return -2;
 
-  http.setTimeout(5000);
+  http.setTimeout(2000);
   http.addHeader("Content-Type", "application/json");
   http.addHeader("x-api-key", API_KEY);
   int kode = http.POST((uint8_t*)body, strlen(body));
@@ -191,12 +212,14 @@ int kirimKeWeb(float volt, float amp, int ldr) {
 }
 
 void setup() {
+  // Relay OFF paling awal, sebelum Serial/delay, agar tidak sempat aktif.
+  pinMode(RELAY_PIN, OUTPUT);
+  setRelay(false);
+
   Serial.begin(115200);
   delay(500);
   Serial.println("\nMEUNASAH-SIAGA - monitor baterai + lampu otomatis");
 
-  pinMode(RELAY_PIN, OUTPUT);
-  setRelay(false);
   pinMode(LDR_PIN, INPUT);
   analogReadResolution(12);
   bootMs = millis();
@@ -209,11 +232,22 @@ void setup() {
     Serial.println("INA219 TIDAK terdeteksi. Kontrol lampu tetap jalan; cek kabel nanti.");
   }
 
-  sambungWiFi();
+  // Jangan blokir 15 detik: loop harus segera mengontrol lampu.
+  mulaiWiFi();
 }
 
 void loop() {
   unsigned long sekarang = millis();
+
+  if (WiFi.status() == WL_CONNECTED) {
+    if (!wifiDilaporkan) {
+      Serial.printf("WiFi tersambung. IP ESP32: %s, sinyal %d dBm\n",
+                    WiFi.localIP().toString().c_str(), (int)WiFi.RSSI());
+      wifiDilaporkan = true;
+    }
+  } else {
+    wifiDilaporkan = false;
+  }
 
   // Coba sambung ulang WiFi tiap 10 detik kalau putus
   if (WiFi.status() != WL_CONNECTED && sekarang - terakhirCobaWiFi >= 10000) {
@@ -230,23 +264,22 @@ void loop() {
     applyLamp(ldrValue);
   }
 
-  // Baca INA219 tiap 200 ms; buang bacaan mustahil/lonjakan
+  // Baca INA219 tiap 200 ms; median-3 + batas absolut.
   if (sekarang - terakhirBaca >= INTERVAL_BACA_MS) {
     terakhirBaca = sekarang;
     if (inaSiap) {
       float bus_V = ina219.getBusVoltage_V();
       float arus_A = ina219.getCurrent_mA() / 1000.0;
-      bool wajar = !isnan(bus_V) && !isnan(arus_A)
-                && bus_V >= V_MIN && bus_V <= V_MAX
-                && arus_A >= I_MIN && arus_A <= I_MAX
-                && (terakhirV < 0 || fabs(bus_V - terakhirV) <= MAX_STEP_V)
-                && (terakhirV < 0 || fabs(arus_A - terakhirA) <= MAX_STEP_I);
+      pushRaw(bus_V, arus_A);
+      float medV = median3(bufV);
+      float medA = median3(bufI);
+      bool wajar = !isnan(medV) && !isnan(medA)
+                && medV >= V_MIN && medV <= V_MAX
+                && medA >= I_MIN && medA <= I_MAX;
       if (wajar) {
-        jumlahV += bus_V;
-        jumlahA += arus_A;
+        jumlahV += medV;
+        jumlahA += medA;
         jumlahSampel++;
-        terakhirV = bus_V;
-        terakhirA = arus_A;
       }
     }
   }
@@ -256,7 +289,11 @@ void loop() {
     terakhirKirim = sekarang;
 
     if (!inaSiap) {
-      inaSiap = ina219.begin(&Wire);   // coba lagi, siapa tahu kabel baru dibetulkan
+      if (ina219.begin(&Wire)) {
+        inaSiap = true;
+        bufInit = false;   // jangan pakai sampel lama setelah reinit
+        Serial.println("INA219 terdeteksi setelah reinit.");
+      }
     }
 
     float rataV = jumlahSampel > 0 ? jumlahV / jumlahSampel : 0;

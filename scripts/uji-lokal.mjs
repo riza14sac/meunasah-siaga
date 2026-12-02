@@ -1,6 +1,8 @@
 // Uji ujung-ke-ujung API Tahap 1 terhadap server LOKAL.
 //
-//   hapus data/local.db (skrip mengecek kondisi awal database yang kosong)
+// Gunakan DB uji terpisah (JANGAN hapus data/local.db yang berisi data asli):
+//   hapus data/test-lamp.db
+//   $env:TURSO_DATABASE_URL="file:./data/test-lamp.db"
 //   npm run build && npm run start -- -p 3100     (terminal 1)
 //   npm run uji:lokal                              (terminal 2)
 //
@@ -305,6 +307,10 @@ r = await call("GET", "/api/device/latest");
 check("latest punya lamp_on/ldr", r.json?.reading?.lamp_on === 1 && r.json?.reading?.ldr === 2100, r.json);
 r = await call("GET", "/api/status");
 check("status punya lamp_mode", r.json?.lamp_mode === "on", r.json);
+check("status pakai lampu kompak", r.json?.lamp_on === 1 && r.json?.ldr === 2100, r.json);
+check("device online setelah ingest ringkas", r.json?.device?.online === true, r.json?.device);
+r = await call("PATCH", "/api/settings", { body: { ldr_threshold: 100 }, auth: true });
+check("ldr_threshold 100 -> 400", r.status === 400, r.json);
 r = await call("POST", "/api/ingest", {
   body: { device_id: "ms-01", gen_voltage: 3.8, gen_current: 0, rssi: -50, lamp_on: 0, ldr: 5000 },
   key: KEY,
@@ -312,6 +318,7 @@ r = await call("POST", "/api/ingest", {
 check("ldr 5000 -> 400", r.status === 400, r.json);
 const csv = await call("GET", "/api/device/export?minutes=60");
 check("CSV punya kolom lampu;ldr", csv.text.includes("lampu;ldr"), csv.text.slice(0, 200));
+await call("PATCH", "/api/settings", { body: { lamp_mode: "auto" }, auth: true });
 
 if (process.env.KEEP_SESSION !== "1") {
   console.log("11. Hapus sesi");

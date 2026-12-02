@@ -55,8 +55,8 @@ export function parseSettingsPatch(body: Body): Partial<Settings> {
     patch.lamp_mode = body.lamp_mode;
   }
   const threshold = optionalNumberField(body, "ldr_threshold", {
-    min: 100,
-    max: 4000,
+    min: 250,
+    max: 3900,
     integer: true,
     label: "Ambang cahaya",
   });

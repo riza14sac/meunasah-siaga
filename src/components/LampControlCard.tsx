@@ -51,8 +51,17 @@ export function LampControlCard() {
     }
   }
 
-  const offline = !data || data.device?.online === false || data.reading === null;
-  const dark = ldr === null ? null : ldr >= threshold;
+  const offline = data !== null && (data.device?.online === false || data.reading === null);
+  const dark = ldr === null ? null : ldr >= thresholdDraft;
+  const subtitle = !data
+    ? "Memuat status…"
+    : offline
+      ? "Perangkat offline — mode diterapkan saat online."
+      : mode === "on"
+        ? "Lampu dipaksa menyala."
+        : mode === "off"
+          ? "Lampu dipaksa mati."
+          : "Lampu menyala otomatis saat ruangan gelap.";
 
   return (
     <Card className="flex flex-col gap-3">
@@ -61,9 +70,7 @@ export function LampControlCard() {
           <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink md:text-[15px]">
             <Lightbulb size={16} strokeWidth={1.5} /> Kontrol Lampu
           </h2>
-          <p className="mt-0.5 text-xs text-ink-secondary">
-            {offline ? "Perangkat offline — mode diterapkan saat online." : "Lampu menyala otomatis saat ruangan gelap."}
-          </p>
+          <p className="mt-0.5 text-xs text-ink-secondary">{subtitle}</p>
         </div>
         <StatusPill tone={lampOn === 1 ? "success" : "neutral"}>
           {lampOn === 1 ? "Lampu ON" : lampOn === 0 ? "Lampu OFF" : "Lampu —"}
@@ -92,14 +99,14 @@ export function LampControlCard() {
           <Sun size={14} strokeWidth={1.5} /> Cahaya: {ldr ?? "—"}
           {dark === null ? "" : ` (${dark ? "Gelap" : "Terang"})`}
         </span>
-        <span>Ambang: {threshold}</span>
+        <span>Ambang: {thresholdDraft}</span>
       </div>
 
       <div className="flex items-center gap-2">
         <input
           type="range"
-          min={100}
-          max={4000}
+          min={250}
+          max={3900}
           step={50}
           value={thresholdDraft}
           onChange={(e) => setThresholdDraft(Number(e.target.value))}

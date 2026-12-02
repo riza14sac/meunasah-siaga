@@ -1,7 +1,7 @@
 # Desain: Kontrol Lampu Otomatis (LDR + Relay) — MEUNASAH-SIAGA
 
 Tanggal: 2026-12-02
-Status: menunggu persetujuan
+Status: diimplementasikan; validasi hardware (relay/LDR/INA219) pending
 
 ## 1. Intent (kenapa)
 Dosen meminta lampu LED 12 V menyala otomatis saat ruangan gelap, dan bisa dinyalakan/dimatikan dari web. Jadwal shalat tidak lagi dipakai untuk kontrol lampu. Alat sekarang memakai firmware ringkas (hanya memantau baterai), sehingga kontrol lampu belum ada.
@@ -27,9 +27,11 @@ Dosen meminta lampu LED 12 V menyala otomatis saat ruangan gelap, dan bisa dinya
 - Baterai: **1S paralel** (3,7 V) + **boost 12 V** (output ≥3 A, input kuat).
 - Relay: **5 V 1-channel, optocoupler, kontak 10 A**; coil dari 5 V modul powerbank.
 - Fuse 3 A di jalur 12 V.
+- **INA219 bawaan (0,1 Ω, 2 A) bisa saturasi** saat LED 14,4 W menyala; arus sisi baterai 1S
+  ±4,5 A. Untuk angka akurat: INA226/shunt 0,05 Ω atau ukur cabang 12 V; tambah fuse/BMS sisi baterai.
 - ESP32 DevKit; I2C INA219 tetap SDA21/SCL22.
 - **Relay IN → GPIO25**; **LDR → GPIO34** (ADC1, input-only).
-- LDR memakai pembagi: 3V3 → LDR → GPIO34 → 10 kΩ → GND. **Gelap = nilai ADC tinggi.**
+- LDR memakai pembagi: **3V3 → 10 kΩ → GPIO34 → LDR → GND**. **Gelap = LDR hambatan tinggi = nilai ADC tinggi.** (Jangan dibalik; versi LDR-di-atas membuat auto terbalik.)
 - Relay active-low/high belum diketahui; firmware punya konstanta `RELAY_ACTIVE_LOW`.
 - Firmware ringkas mengirim tiap 2 detik dan menerima response JSON.
 
@@ -86,7 +88,7 @@ ALTER TABLE device_readings ADD COLUMN ldr INTEGER;
 ### Beranda — kartu "Kontrol Lampu"
 - Tiga tombol: **Auto (gelap)**, **Selalu ON**, **Selalu OFF**.
 - Status: **Lampu: ON/OFF/Tidak diketahui**, **Mode: Auto/ON/OFF**, **Cahaya: 1234 (Gelap/Terang)**.
-- **Slider "Ambang cahaya"** (100–4000) + tombol Simpan, supaya bisa dikalibrasi saat uji lapangan. Nilai LDR live ditampilkan. Admin PIN.
+- **Slider "Ambang cahaya"** (250–3900) + tombol Simpan, supaya bisa dikalibrasi saat uji lapangan. Nilai LDR live ditampilkan. Admin PIN.
 - Admin PIN (pakai `adminFetch`; jika 401, PIN dialog muncul).
 - Setelah PATCH sukses, panggil `refresh()` dari `useStatusContext`.
 - Jika perangkat offline: tampilkan catatan "Perangkat offline — mode diterapkan saat online".
@@ -116,17 +118,20 @@ const int LDR_THRESHOLD_DEFAULT = 1800;
 ```
 
 ### Setup
-- `pinMode(RELAY_PIN, OUTPUT); setRelay(false);`
+- `pinMode(RELAY_PIN, OUTPUT); setRelay(false);` di awal `setup()` (sebelum Serial/delay).
 - `analogReadResolution(12); pinMode(LDR_PIN, INPUT);`
 - `lampMode = "auto"; ldrThreshold = LDR_THRESHOLD_DEFAULT;`
+- **WiFi non-blocking**: `WiFi.begin()` tanpa loop tunggu 15 detik; `loop()` segera jalan dan mencetak status saat tersambung.
 - **Boot tanpa WiFi/server:** relay OFF selama ±2 detik, lalu masuk `auto` dengan `LDR_THRESHOLD_DEFAULT`. Tidak ada NVS; mode terakhir tidak disimpan setelah reboot.
 
 ### Loop
 - Baca LDR tiap ±500 ms (boleh rata-rata 5 sampel).
 - Tentukan `lampOn`:
   - `on` → true; `off` → false.
-  - `auto` → histeresis: jika `ldr >= threshold + HYST` → ON; jika `ldr <= threshold - HYST` → OFF; selain itu tahan.
+  - `auto` → histeresis dengan clamp: `onAt = min(threshold + HYST, 4095)`, `offAt = max(threshold - HYST, 0)`; jika `ldr >= onAt` → ON; jika `ldr <= offAt` → OFF; selain itu tahan.
 - `setRelay(lampOn)`.
+- INA219: **filter median-3** + batas absolut (V 2,5–4,3; I −5..5). Spike tunggal dibuang;
+  perubahan beban yang bertahan (lampu ON) lolos setelah 2 sampel, jadi tidak terkunci di 0.
 - Kirim payload ringkas + `lamp_on` (0/1) + `ldr`.
 - Setelah POST sukses, baca response `lamp_mode` dan `ldr_threshold` (parse string sederhana; tidak perlu library baru).
 - Serial print: mode, LDR, lampu.
@@ -155,20 +160,27 @@ const int LDR_THRESHOLD_DEFAULT = 1800;
   - Lepas WiFi → mode terakhir/auto tetap jalan.
   - **Boot tanpa WiFi/server** → relay OFF ±2 detik, lalu auto dengan threshold default.
   - **Cabut INA219** → kontrol lampu tetap jalan; payload tetap terkirim dengan V/I = 0.
+  - **Lampu ON**: arus baterai naik tajam; filter median harus menerima 0 → ±4,5 A → 0.
+  - **Threshold 250/3900**: auto tetap bisa ON/OFF di ujung rentang.
   - Cek relay active-low/high; sesuaikan konstanta.
 - Web:
   - Admin PIN; tombol mode; slider ambang; status berubah.
   - Perangkat offline → catatan.
+  - Status lampu memakai data kompak walau `readings` berisi data lama.
+  - Ingest ringkas memperbarui `device_status` (device online).
   - CSV berisi `lampu;ldr`.
 - Lapangan:
   - LED 3 m + boost 12 V + relay + fuse 3 A; ukur arus; cek runtime baterai.
 
-## 12. Open items (perlu jawaban/tes)
-- Relay module **active-low atau active-high** (dites saat hardware siap).
-- Kalibrasi **threshold LDR** dan orientasi pembagi (gelap = tinggi).
-- Model/boost 12 V yang dipakai; pastikan output ≥3 A.
-- Apakah kartu kontrol juga perlu di Monitor Baterai (desain: Beranda saja).
-- **Konfirmasi:** LED 12 V baru menggantikan satu lampu yang sama (bukan dua zona `lamp1`/`lamp2`). Jika dua zona, label dan kontrol perlu dipisah.
+## 12. Open items (perlu tes hardware)
+- Relay module **active-low atau active-high**: tes; set `RELAY_ACTIVE_LOW` sesuai hasil.
+- Kalibrasi **threshold LDR** (250–3900) dan verifikasi nilai ADC gelap/terang di Serial Monitor.
+  Pembagi sudah diperbaiki: **3V3 → 10 kΩ → GPIO34 → LDR → GND** (gelap = tinggi).
+- Model/boost 12 V: pastikan output ≥3 A; ukur arus LED sebenarnya.
+- **INA219 bisa saturasi** saat LED menyala (0,1 Ω/2 A); ukur arus baterai dengan multimeter.
+  Bila perlu, ganti INA226/shunt 0,05 Ω atau ukur cabang 12 V; tambah fuse/BMS sisi baterai.
+- Kartu kontrol ditempatkan di **Beranda**; badge status di Monitor Baterai. (Diputuskan.)
+- LED 12 V baru menggantikan **satu lampu** yang sama (`lamp1`/`lamp2` legacy tidak dipakai di mode ringkas).
 
 ## 13. Yang diserahkan ke builder
 - Implementasi migrasi, API, tipe, UI, firmware sesuai di atas.

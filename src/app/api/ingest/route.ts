@@ -30,7 +30,14 @@ export const POST = route(async (request: NextRequest) => {
   const db = await getDb();
 
   if (!isFullPayload(body)) {
-    const id = await insertDeviceReading(db, parseDeviceReading(body), now);
+    const parsed = parseDeviceReading(body);
+    const id = await insertDeviceReading(db, parsed, now);
+    await db.execute({
+      sql: `INSERT INTO device_status (device_id, last_seen, rssi, fw)
+            VALUES (?, ?, ?, NULL)
+            ON CONFLICT (device_id) DO UPDATE SET last_seen = excluded.last_seen, rssi = excluded.rssi`,
+      args: [parsed.device_id, new Date(now).toISOString(), parsed.rssi],
+    });
     const settings = await getSettings(db);
     return NextResponse.json({
       ok: true,

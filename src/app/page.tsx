@@ -37,6 +37,7 @@ export default function BerandaPage() {
   // "full" = payload baterai/PLN lengkap; "generator-only" = payload ringkas (INA219 di baterai).
   const batteryKnown = data?.data_source === "full";
   const compact = data?.data_source === "generator-only";
+  const lampKnown = data?.lamp_on !== null && data?.lamp_on !== undefined;
   const lampPct = batteryKnown && reading ? Math.max(reading.lamp1_pct, reading.lamp2_pct) : 0;
   const voltageTrend = points.slice(-24).map((p) => p.gen_voltage);
   const source = data?.mode === "simulasi" ? "simulasi" : "ESP32";
@@ -105,21 +106,13 @@ export default function BerandaPage() {
               <div>
                 <div className="mb-1.5 flex items-center justify-between text-xs text-ink-secondary">
                   <span className="flex items-center gap-1.5">
-                    <Lightbulb size={16} strokeWidth={1.5} /> {compact ? "Lampu" : "Kecerahan lampu"}
+                    <Lightbulb size={16} strokeWidth={1.5} /> {lampKnown ? "Lampu" : "Kecerahan lampu"}
                   </span>
                   <span className="font-semibold tabular-nums text-ink">
-                    {compact
-                      ? data?.lamp_on === null || data?.lamp_on === undefined
-                        ? "—"
-                        : data.lamp_on
-                          ? "ON"
-                          : "OFF"
-                      : batteryKnown
-                        ? `${lampPct}%`
-                        : "—"}
+                    {lampKnown ? (data?.lamp_on ? "ON" : "OFF") : batteryKnown ? `${lampPct}%` : "—"}
                   </span>
                 </div>
-                {!compact && (
+                {!lampKnown && batteryKnown && (
                   <div className="h-2 overflow-hidden rounded-full bg-surface-muted">
                     <div className="h-full rounded-full bg-warning transition-[width] duration-500" style={{ width: `${lampPct}%` }} />
                   </div>
@@ -144,7 +137,9 @@ export default function BerandaPage() {
               </div>
 
               <p className="text-xs leading-snug text-ink-secondary">
-                Titik kecil pada cincin menandai cadangan minimum ({reserve}%). Di bawahnya lampu diredupkan otomatis.
+                {compact
+                  ? "Lampu dikontrol otomatis dari sensor cahaya."
+                  : `Titik kecil pada cincin menandai cadangan minimum (${reserve}%). Di bawahnya lampu diredupkan otomatis.`}
               </p>
             </div>
           </div>

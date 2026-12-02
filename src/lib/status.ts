@@ -76,21 +76,25 @@ export async function getStatus(db: Client, nowMs: number): Promise<StatusRespon
   );
 
   const settings = toSettings(settingsRes.rows[0]);
+  const device = await latestDeviceReading(db);
   let reading = readingRes.rows[0] ? toReading(readingRes.rows[0]) : null;
   let dataSource: StatusDataSource = reading ? "full" : "none";
   let lampOn: number | null = null;
   let ldr: number | null = null;
-  if (reading) {
-    lampOn = reading.lamp1_pct > 0 || reading.lamp2_pct > 0 ? 1 : 0;
-  } else {
+  if (!reading && device) {
     // A compact upload lands in `device_readings`; reuse it so Beranda is not blank.
-    const device = await latestDeviceReading(db);
-    if (device) {
-      reading = readingFromDevice(device, settings.mode);
-      dataSource = "generator-only";
-      lampOn = device.lamp_on;
-      ldr = device.ldr;
-    }
+    reading = readingFromDevice(device, settings.mode);
+    dataSource = "generator-only";
+  }
+  // The relay/LDR fields only live in the compact table. Prefer the newest source
+  // so a single old full-payload row cannot hide live lamp state.
+  const readingTs = reading ? Date.parse(reading.ts) : NaN;
+  const deviceTs = device ? Date.parse(device.ts) : NaN;
+  if (device && (!Number.isFinite(readingTs) || deviceTs >= readingTs)) {
+    lampOn = device.lamp_on;
+    ldr = device.ldr;
+  } else if (reading) {
+    lampOn = reading.lamp1_pct > 0 || reading.lamp2_pct > 0 ? 1 : 0;
   }
   const schedule = toActiveSchedule(profileRes, slotsRes);
   const next = nextPrayer(nowMs, schedule.slots);
