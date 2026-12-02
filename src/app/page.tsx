@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { BatteryCharging, Info, Lightbulb, Moon, Power, PowerOff, Sun, TriangleAlert, Zap } from "lucide-react";
+import { LampControlCard } from "@/components/LampControlCard";
 import { useStatusContext } from "@/components/StatusProvider";
 import { LatestTestCard } from "@/components/tests/LatestTestCard";
 import { BatteryGauge } from "@/components/ui/BatteryGauge";
@@ -11,7 +12,7 @@ import { StatusPill } from "@/components/ui/StatusPill";
 import { TrendChart } from "@/components/ui/TrendChart";
 import { formatClock, formatDuration, formatNumber } from "@/lib/format";
 import { usePolling } from "@/lib/hooks";
-import { PRIORITY_LABELS, prayerLabel } from "@/lib/prayer";
+import { prayerLabel } from "@/lib/prayer";
 import { atWibTime, DAY_MS, wibDayStart } from "@/lib/time";
 import type { PrayerKey, ReadingPoint } from "@/lib/types";
 
@@ -104,13 +105,25 @@ export default function BerandaPage() {
               <div>
                 <div className="mb-1.5 flex items-center justify-between text-xs text-ink-secondary">
                   <span className="flex items-center gap-1.5">
-                    <Lightbulb size={16} strokeWidth={1.5} /> Kecerahan lampu
+                    <Lightbulb size={16} strokeWidth={1.5} /> {compact ? "Lampu" : "Kecerahan lampu"}
                   </span>
-                  <span className="font-semibold tabular-nums text-ink">{batteryKnown ? `${lampPct}%` : "—"}</span>
+                  <span className="font-semibold tabular-nums text-ink">
+                    {compact
+                      ? data?.lamp_on === null || data?.lamp_on === undefined
+                        ? "—"
+                        : data.lamp_on
+                          ? "ON"
+                          : "OFF"
+                      : batteryKnown
+                        ? `${lampPct}%`
+                        : "—"}
+                  </span>
                 </div>
-                <div className="h-2 overflow-hidden rounded-full bg-surface-muted">
-                  <div className="h-full rounded-full bg-warning transition-[width] duration-500" style={{ width: `${lampPct}%` }} />
-                </div>
+                {!compact && (
+                  <div className="h-2 overflow-hidden rounded-full bg-surface-muted">
+                    <div className="h-full rounded-full bg-warning transition-[width] duration-500" style={{ width: `${lampPct}%` }} />
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center justify-between text-xs text-ink-secondary">
@@ -148,9 +161,6 @@ export default function BerandaPage() {
               <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="text-2xl font-bold text-ink">{prayerLabel(data.next_prayer.prayer)}</span>
                 <span className="text-sm tabular-nums text-ink-secondary">{formatClock(data.next_prayer.at)}</span>
-                <StatusPill tone={data.next_prayer.priority === "tinggi" ? "warning" : data.next_prayer.priority === "sedang" ? "info" : "neutral"}>
-                  Prioritas lampu {PRIORITY_LABELS[data.next_prayer.priority].toLowerCase()}
-                </StatusPill>
               </div>
             ) : (
               <p className="mt-2 text-sm text-ink-secondary">Memuat jadwal…</p>
@@ -159,6 +169,8 @@ export default function BerandaPage() {
           </Card>
         </div>
       </div>
+
+      <LampControlCard />
 
       <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
         <StatCard

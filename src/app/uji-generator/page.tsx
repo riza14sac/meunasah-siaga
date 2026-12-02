@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Activity, Battery, BatteryCharging, Download, Gauge, Wifi, type LucideIcon } from "lucide-react";
+import { Activity, Battery, BatteryCharging, Download, Gauge, Lightbulb, Wifi, type LucideIcon } from "lucide-react";
+import { useStatusContext } from "@/components/StatusProvider";
 import { Card } from "@/components/ui/Card";
 import { LineChart, type ChartSeries } from "@/components/ui/LineChart";
 import { StatusPill } from "@/components/ui/StatusPill";
@@ -51,6 +52,7 @@ function summarize(rows: DeviceReading[]) {
 
 export default function MonitorBateraiPage() {
   const [range, setRange] = useState<Range>(10);
+  const { data: status } = useStatusContext();
   const latest = usePolling<DeviceLatestResponse>("/api/device/latest", POLL_MS);
   const history = usePolling<DeviceReading[]>(`/api/device/readings?minutes=${range}`, POLL_MS);
   const [now, setNow] = useState(() => Date.now());
@@ -92,6 +94,7 @@ export default function MonitorBateraiPage() {
   // INA219 sits on the battery: positive = discharge into the load, negative = charging.
   const currentMa = reading.gen_current * 1000;
   const batteryState = currentMa < -IDLE_CURRENT_MA ? "charge" : currentMa > IDLE_CURRENT_MA ? "discharge" : "idle";
+  const lampModeLabel = status?.lamp_mode === "on" ? "ON" : status?.lamp_mode === "off" ? "OFF" : "Auto";
 
   return (
     <div className="grid gap-4 md:gap-5 lg:grid-cols-3">
@@ -128,6 +131,12 @@ export default function MonitorBateraiPage() {
                 <Battery size={14} strokeWidth={1.5} />
               )}
               {batteryState === "charge" ? "Baterai mengisi" : batteryState === "discharge" ? "Baterai dipakai" : "Tidak ada arus"}
+            </StatusPill>
+          )}
+          {reading.lamp_on !== null && (
+            <StatusPill tone={reading.lamp_on ? "success" : "neutral"}>
+              <Lightbulb size={14} strokeWidth={1.5} />
+              Lampu {reading.lamp_on ? "ON" : "OFF"} · {lampModeLabel}
             </StatusPill>
           )}
           <p className="text-xs text-ink-secondary md:text-[13px]">
