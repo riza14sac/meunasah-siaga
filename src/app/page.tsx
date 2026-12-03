@@ -58,7 +58,7 @@ export default function BerandaPage() {
         <div className="flex items-start gap-3 rounded-lg bg-info-soft px-4 py-3 text-info-text">
           <Info size={20} strokeWidth={1.5} className="mt-0.5 shrink-0" />
           <p className="text-sm leading-snug">
-            <span className="font-bold">Mode ringkas: data baterai.</span> Beranda menampilkan tegangan baterai dari
+            <span className="font-bold">Mode ringkas: data generator.</span> Beranda menampilkan tegangan turbin dari
             INA219. Persentase baterai, status PLN, dan energi belum dikirim; gunakan firmware lengkap untuk data itu.
           </p>
         </div>
@@ -97,8 +97,8 @@ export default function BerandaPage() {
                 <span className="text-2xl font-bold tabular-nums text-ink">
                   {reading ? formatNumber(reading.gen_voltage, 2) : "—"}
                 </span>
-                <span className="mt-0.5 text-[11px] font-medium text-ink-secondary">V · baterai</span>
-                <span className="text-[10px] text-ink-muted">persentase belum ada</span>
+                <span className="mt-0.5 text-[11px] font-medium text-ink-secondary">V · turbin</span>
+                <span className="text-[10px] text-ink-muted">tegangan keluaran</span>
               </div>
             )}
 
@@ -121,7 +121,7 @@ export default function BerandaPage() {
 
               <div className="flex items-center justify-between text-xs text-ink-secondary">
                 <span className="flex items-center gap-1.5">
-                  <Zap size={16} strokeWidth={1.5} /> {compact ? "Tegangan baterai" : "Tegangan generator"}
+                  <Zap size={16} strokeWidth={1.5} /> Tegangan turbin
                 </span>
                 <span className="font-semibold tabular-nums text-ink">
                   {reading ? `${formatNumber(reading.gen_voltage, 2)} V` : "—"}
@@ -170,7 +170,7 @@ export default function BerandaPage() {
       <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
         <StatCard
           icon={Zap}
-          label={compact ? "Tegangan baterai" : "Tegangan generator"}
+          label="Tegangan turbin"
           value={reading ? formatNumber(reading.gen_voltage, 2) : "—"}
           unit={reading ? "V" : undefined}
           tone="accent"

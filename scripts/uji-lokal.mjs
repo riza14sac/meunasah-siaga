@@ -318,6 +318,7 @@ r = await call("POST", "/api/ingest", {
 check("ldr 5000 -> 400", r.status === 400, r.json);
 const csv = await call("GET", "/api/device/export?minutes=60");
 check("CSV punya kolom lampu;ldr", csv.text.includes("lampu;ldr"), csv.text.slice(0, 200));
+check("CSV header turbin", csv.text.includes("tegangan_turbin_V;arus_turbin_mA;daya_turbin_mW"), csv.text.slice(0, 200));
 await call("PATCH", "/api/settings", { body: { lamp_mode: "auto" }, auth: true });
 
 if (process.env.KEEP_SESSION !== "1") {

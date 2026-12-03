@@ -1,11 +1,11 @@
-# Monitor Baterai: tegangan & arus baterai tampil langsung di web
+# Monitor Turbin: tegangan & arus turbin tampil langsung di web
 
 Panduan ini untuk menjalankan dashboard di laptop Windows, menerima data dari ESP32 + INA219,
-dan membuka halaman **Monitor Baterai** dari HP atau dari internet.
+dan membuka halaman **Monitor Turbin** dari HP atau dari internet.
 
-> Pada rakitan ini INA219 dipasang di jalur **baterai**, sehingga `gen_voltage` dan `gen_current`
-> berisi tegangan/arus baterai. Halaman menampilkannya sebagai Monitor Baterai; nama field JSON
-> tetap `gen_*` agar firmware dan API tidak perlu diubah.
+> Pada rakitan ini INA219 dipasang di **keluaran turbin** (sebelum modul cas), sehingga
+> `gen_voltage` dan `gen_current` berisi tegangan/arus turbin. Nama field JSON tetap `gen_*`
+> agar firmware dan API tidak perlu diubah.
 
 ESP32 mengirim data tiap 2 detik ke `POST /api/ingest`:
 
@@ -86,7 +86,7 @@ bisa, hampir pasti firewall atau profil jaringan masih Public.
 ## 5. Uji tanpa ESP32 (PowerShell)
 
 Pakai `curl.exe`, bukan `curl` (di PowerShell `curl` adalah alias perintah lain). Ganti kunci dengan
-isi `DEVICE_API_KEY` kalian. Jalankan sambil membuka halaman Monitor Baterai; angkanya muncul dalam
+isi `DEVICE_API_KEY` kalian. Jalankan sambil membuka halaman Monitor Turbin; angkanya muncul dalam
 2 detik.
 
 Kunci benar, balasan `200 {"ok":true,"id":1}`:
@@ -118,17 +118,18 @@ Data juga bisa dicek langsung di browser:
 - `http://localhost:3000/api/device/readings?minutes=10`: data 10 menit terakhir.
 - `http://localhost:3000/api/device/export?minutes=60`: unduh CSV 60 menit terakhir.
 
-## 6. Halaman Monitor Baterai
+## 6. Halaman Monitor Turbin
 
-- Angka besar: tegangan baterai terakhir (2 desimal). Badge **Baterai mengisi** (arus negatif),
-  **Baterai dipakai** (arus positif), atau **Tidak ada arus**. Status **Terhubung** (hijau) selama
-  data terus masuk; berubah menjadi **Terputus · terakhir terlihat HH:MM:SS** setelah 10 detik tanpa data.
-- Tiga kartu kecil: arus baterai (A, dengan mA di bawahnya), daya baterai (W = tegangan × arus,
+- Angka besar: tegangan turbin terakhir (2 desimal). Badge **Turbin menghasilkan** (tegangan > 2 V
+  dan arus > 1 mA), **Turbin berputar** (tegangan > 2 V, arus ≈ 0), atau **Turbin diam**. Status
+  **Terhubung** (hijau) selama data terus masuk; berubah menjadi **Terputus · terakhir terlihat
+  HH:MM:SS** setelah 10 detik tanpa data.
+- Tiga kartu kecil: arus turbin (A, dengan mA di bawahnya), daya turbin (W = tegangan × arus,
   dengan mW di bawahnya), sinyal WiFi (dBm + kualitas Kuat/Sedang/Lemah).
-- Grafik tegangan baterai dengan pilihan 1 / 10 / 60 menit, ringkasan min, rata-rata, maks,
-  daya maks (W + mW), dan jumlah data untuk rentang yang dipilih.
-- **Unduh CSV**: file `monitor-baterai-YYYYMMDD-HHmm.csv` dengan kolom
-  `tegangan_baterai_V;arus_baterai_mA;daya_baterai_mW;rssi_dBm;lampu;ldr`. Pemisah titik koma dan
+- Grafik tegangan turbin dengan garis ambang 2 V dan pilihan 1 / 10 / 60 menit, ringkasan min,
+  rata-rata, maks, daya maks (W + mW), dan jumlah data untuk rentang yang dipilih.
+- **Unduh CSV**: file `monitor-turbin-YYYYMMDD-HHmm.csv` dengan kolom
+  `tegangan_turbin_V;arus_turbin_mA;daya_turbin_mW;rssi_dBm;lampu;ldr`. Pemisah titik koma dan
   koma desimal, jadi langsung terbagi rapi per kolom di Excel berbahasa Indonesia.
 - Halaman berhenti mengambil data saat tab tidak terlihat, dan lanjut lagi saat dibuka.
 
@@ -149,9 +150,9 @@ Data juga bisa dicek langsung di browser:
   5 m = 60 W / 5 A; 3 m = 36 W / 3 A; 1,5 m = 18 W / 1,5 A. Untuk setup 1S, potong
   **1–1,5 m**; 3 m/5 m butuh 3S atau PSU 12 V. Fuse 3 A (≤1,5 m), 5 A (3 m), 7,5 A (5 m).
   Warna biru untuk dekorasi; lampu darurat sebaiknya putih/CW/WW.
-- **Catatan arus baterai:** INA219 bawaan (shunt 0,1 Ω, kalibrasi 2 A) bisa **saturasi** saat LED
-  18–36 W menyala; arus sisi baterai 1S bisa ±5–10 A. Untuk angka akurat, pakai INA226/shunt 0,05 Ω
-  atau ukur cabang 12 V, dan tambah fuse/BMS di sisi baterai.
+- **Catatan arus turbin:** INA219 bawaan (0,1 Ω, kalibrasi 2 A) mengukur arus turbin. Jika arus
+  turbin >2 A, pembacaan bisa **saturasi**; untuk akurasi gunakan INA226/shunt 0,05 Ω. LED 12 V
+  ditarik dari baterai/boost, **tidak lewat INA219**; tetap tambah fuse/BMS di sisi baterai.
 
 ## 7. Buka dari internet dengan Cloudflare Quick Tunnel
 

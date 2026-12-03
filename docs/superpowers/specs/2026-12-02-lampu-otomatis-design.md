@@ -4,15 +4,15 @@ Tanggal: 2026-12-02
 Status: diimplementasikan; validasi hardware (relay/LDR/INA219) pending
 
 ## 1. Intent (kenapa)
-Dosen meminta lampu LED 12 V menyala otomatis saat ruangan gelap, dan bisa dinyalakan/dimatikan dari web. Jadwal shalat tidak lagi dipakai untuk kontrol lampu. Alat sekarang memakai firmware ringkas (hanya memantau baterai), sehingga kontrol lampu belum ada.
+Dosen meminta lampu LED 12 V menyala otomatis saat ruangan gelap, dan bisa dinyalakan/dimatikan dari web. Jadwal shalat tidak lagi dipakai untuk kontrol lampu. Alat sekarang memakai firmware ringkas (memantau turbin), sehingga kontrol lampu belum ada.
 
 ## 2. Goals
 - Lampu menyala saat ruangan gelap dan mati saat terang (LDR + histeresis).
 - Web punya kontrol **Auto / Selalu ON / Selalu OFF** (admin PIN).
 - Status lampu dan nilai LDR tampil di web.
-- Tetap memakai jalur firmware ringkas + halaman Monitor Baterai.
+- Tetap memakai jalur firmware ringkas + halaman Monitor Turbin.
 - Perubahan mode dari web berlaku dalam ±2 detik (lewat response `/api/ingest`).
-- Tidak mengubah alur data baterai yang sudah ada.
+- Tidak mengubah alur data turbin yang sudah ada.
 
 ## 3. Non-goals
 - Dimming/PWM (relay hanya on/off).
@@ -29,8 +29,8 @@ Dosen meminta lampu LED 12 V menyala otomatis saat ruangan gelap, dan bisa dinya
 - Baterai: **1S paralel** (3,7 V) + **boost 12 V** (output ≥3 A, input kuat).
 - Relay: **5 V 1-channel, optocoupler, kontak 10 A**; coil dari 5 V modul powerbank.
 - Fuse 3 A di jalur 12 V.
-- **INA219 bawaan (0,1 Ω, 2 A) bisa saturasi** saat LED 18–36 W menyala; arus sisi baterai 1S
-  ±5–10 A. Untuk angka akurat: INA226/shunt 0,05 Ω atau ukur cabang 12 V; tambah fuse/BMS sisi baterai.
+- **INA219 (0,1 Ω, 2 A) mengukur arus turbin**; jika arus turbin >2 A bisa saturasi. LED 12 V
+  ditarik dari baterai/boost, **tidak lewat INA219**; tetap tambah fuse/BMS di sisi baterai.
 - ESP32 DevKit; I2C INA219 tetap SDA21/SCL22.
 - **Relay IN → GPIO25**; **LDR → GPIO34** (ADC1, input-only).
 - LDR memakai pembagi: **3V3 → 10 kΩ → GPIO34 → LDR → GND**. **Gelap = LDR hambatan tinggi = nilai ADC tinggi.** (Jangan dibalik; versi LDR-di-atas membuat auto terbalik.)
@@ -100,7 +100,7 @@ ALTER TABLE device_readings ADD COLUMN ldr INTEGER;
 - Badge **"Prioritas lampu"** pada kartu "Waktu shalat berikutnya" dihapus/diubah menjadi label jadwal shalat saja, agar tidak menyesatkan.
 - Asumsi: LED 12 V baru adalah **satu-satunya lampu** yang dikontrol (bukan dua zona `lamp1`/`lamp2`). `lamp1_pct`/`lamp2_pct` tetap dipakai hanya untuk payload lengkap.
 
-### Monitor Baterai
+### Monitor Turbin
 - Tambah badge kecil di kartu tegangan: **Lampu ON/OFF · Auto/ON/OFF**.
 - Tidak perlu kartu kontrol penuh di sini (cukup Beranda), agar layout tidak penuh.
 
@@ -132,7 +132,7 @@ const int LDR_THRESHOLD_DEFAULT = 1800;
   - `on` → true; `off` → false.
   - `auto` → histeresis dengan clamp: `onAt = min(threshold + HYST, 4095)`, `offAt = max(threshold - HYST, 0)`; jika `ldr >= onAt` → ON; jika `ldr <= offAt` → OFF; selain itu tahan.
 - `setRelay(lampOn)`.
-- INA219: **filter median-3** + batas absolut (V 2,5–4,3; I −5..5). Spike tunggal dibuang;
+- INA219: **filter median-3** + batas absolut (V 0–30; I −5..5). Spike tunggal dibuang;
   perubahan beban yang bertahan (lampu ON) lolos setelah 2 sampel, jadi tidak terkunci di 0.
 - Kirim payload ringkas + `lamp_on` (0/1) + `ldr`.
 - Setelah POST sukses, baca response `lamp_mode` dan `ldr_threshold` (parse string sederhana; tidak perlu library baru).
@@ -162,7 +162,7 @@ const int LDR_THRESHOLD_DEFAULT = 1800;
   - Lepas WiFi → mode terakhir/auto tetap jalan.
   - **Boot tanpa WiFi/server** → relay OFF ±2 detik, lalu auto dengan threshold default.
   - **Cabut INA219** → kontrol lampu tetap jalan; payload tetap terkirim dengan V/I = 0.
-  - **Lampu ON**: arus baterai naik tajam; filter median harus menerima 0 → ±4,5 A → 0.
+  - **Beban turbin berubah**: filter median harus menerima perubahan arus turbin (0 → arus → 0).
   - **Threshold 250/3900**: auto tetap bisa ON/OFF di ujung rentang.
   - Cek relay active-low/high; sesuaikan konstanta.
 - Web:
@@ -179,9 +179,9 @@ const int LDR_THRESHOLD_DEFAULT = 1800;
 - Kalibrasi **threshold LDR** (250–3900) dan verifikasi nilai ADC gelap/terang di Serial Monitor.
   Pembagi sudah diperbaiki: **3V3 → 10 kΩ → GPIO34 → LDR → GND** (gelap = tinggi).
 - Model/boost 12 V: pastikan output ≥3 A; ukur arus LED sebenarnya.
-- **INA219 bisa saturasi** saat LED menyala (0,1 Ω/2 A); ukur arus baterai dengan multimeter.
-  Bila perlu, ganti INA226/shunt 0,05 Ω atau ukur cabang 12 V; tambah fuse/BMS sisi baterai.
-- Kartu kontrol ditempatkan di **Beranda**; badge status di Monitor Baterai. (Diputuskan.)
+- **INA219 bisa saturasi** jika arus turbin >2 A; ukur arus turbin dengan multimeter. LED 12 V
+  berada di sisi baterai/boost, tidak lewat INA219; tambah fuse/BMS sisi baterai.
+- Kartu kontrol ditempatkan di **Beranda**; badge status di **Monitor Turbin**. (Diputuskan.)
 - LED 12 V baru menggantikan **satu lampu** yang sama (`lamp1`/`lamp2` legacy tidak dipakai di mode ringkas).
 
 ## 13. Yang diserahkan ke builder

@@ -149,7 +149,7 @@ export interface NextPrayer {
 
 /**
  * Which data actually fed the live status: "full" = payload lengkap (baterai/PLN),
- * "generator-only" = payload ringkas (baterai) dari `device_readings`, "none" = belum ada data.
+ * "generator-only" = payload ringkas (turbin) dari `device_readings`, "none" = belum ada data.
  */
 export type StatusDataSource = "full" | "generator-only" | "none";
 
@@ -171,7 +171,7 @@ export interface StatusResponse {
   schedule: { profile_name: string; slots: ScheduleSlot[] };
 }
 
-/** One row of `device_readings`: the compact battery payload from the ESP32 (Monitor Baterai page). */
+/** One row of `device_readings`: the compact turbine payload from the ESP32 (Monitor Turbin page). */
 export interface DeviceReading {
   id: number;
   ts: string;

@@ -1,10 +1,10 @@
 /*
-  MEUNASAH-SIAGA - Monitor baterai + kontrol lampu otomatis
+  MEUNASAH-SIAGA - Monitor turbin + kontrol lampu otomatis
   Kelompok 07 TIK306
 
   Papan   : ESP32 DevKit. ESP32-C3 Super Mini: ganti SDA/SCL DAN RELAY_PIN/LDR_PIN
             (GPIO25/34 tidak tersedia di C3).
-  Sensor  : INA219 (0x40) di jalur baterai, LDR di GPIO34, relay di GPIO25.
+  Sensor  : INA219 (0x40) di keluaran turbin, LDR di GPIO34, relay di GPIO25.
   Library : "Adafruit INA219" (pasang lewat Library Manager)
             WiFi.h dan HTTPClient.h sudah bawaan board ESP32
 
@@ -13,7 +13,7 @@
     INA219 GND  -> ESP32 GND
     INA219 SDA  -> ESP32 SDA_PIN
     INA219 SCL  -> ESP32 SCL_PIN
-    INA219 VIN+ / VIN- -> jalur baterai (seri)
+    INA219 VIN+ / VIN- -> keluaran turbin: Turbin + -> VIN+, VIN- -> Modul Cas input +
     LDR         -> 3V3 -- 10k -- GPIO34 -- LDR -- GND
                    (gelap = LDR hambatan tinggi = ADC tinggi)
     Relay IN    -> GPIO25
@@ -66,9 +66,9 @@ const unsigned long INTERVAL_LAMPU_MS = 500;    // baca LDR / kontrol relay
 const unsigned long INTERVAL_KIRIM_MS = 2000;   // kirim ke web
 // =====================================================
 
-// Batas baterai 1S untuk membuang bacaan INA219 yang mustahil.
-const float V_MIN = 2.5;
-const float V_MAX = 4.3;
+// Batas keluaran turbin (INA219 di VIN+) untuk membuang bacaan mustahil.
+const float V_MIN = 0.0;
+const float V_MAX = 30.0;
 const float I_MIN = -5.0;
 const float I_MAX = 5.0;
 const int LDR_HYSTERESIS = 150;
@@ -218,7 +218,7 @@ void setup() {
 
   Serial.begin(115200);
   delay(500);
-  Serial.println("\nMEUNASAH-SIAGA - monitor baterai + lampu otomatis");
+  Serial.println("\nMEUNASAH-SIAGA - monitor turbin + lampu otomatis");
 
   pinMode(LDR_PIN, INPUT);
   analogReadResolution(12);
