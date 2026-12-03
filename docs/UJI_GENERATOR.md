@@ -145,9 +145,12 @@ Data juga bisa dicek langsung di browser:
   **250–3900** (di-clamp di firmware agar ujung rentang tetap bisa ON/OFF).
 - Kontrol lampu tetap berjalan walau INA219 tidak terdeteksi; payload dikirim dengan V/I = 0.
 - Tidak ada jadwal shalat/jam untuk lampu.
-- LED yang disarankan: 12 V 2835 4,8 W/m, 3 m (14,4 W / 1,2 A), boost 12 V ≥3 A, fuse 3 A.
+- LED yang dipakai: **Surya SLS 50N DC, 5 m, 12 V, 60 LED/m, ≤12 W/m, biru**.
+  5 m = 60 W / 5 A; 3 m = 36 W / 3 A; 1,5 m = 18 W / 1,5 A. Untuk setup 1S, potong
+  **1–1,5 m**; 3 m/5 m butuh 3S atau PSU 12 V. Fuse 3 A (≤1,5 m), 5 A (3 m), 7,5 A (5 m).
+  Warna biru untuk dekorasi; lampu darurat sebaiknya putih/CW/WW.
 - **Catatan arus baterai:** INA219 bawaan (shunt 0,1 Ω, kalibrasi 2 A) bisa **saturasi** saat LED
-  14,4 W menyala; arus sisi baterai 1S bisa ±4,5 A. Untuk angka akurat, pakai INA226/shunt 0,05 Ω
+  18–36 W menyala; arus sisi baterai 1S bisa ±5–10 A. Untuk angka akurat, pakai INA226/shunt 0,05 Ω
   atau ukur cabang 12 V, dan tambah fuse/BMS di sisi baterai.
 
 ## 7. Buka dari internet dengan Cloudflare Quick Tunnel

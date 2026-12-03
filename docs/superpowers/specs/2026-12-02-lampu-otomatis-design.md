@@ -23,12 +23,14 @@ Dosen meminta lampu LED 12 V menyala otomatis saat ruangan gelap, dan bisa dinya
 - Menyimpan mode terakhir di NVS; setelah reboot alat kembali ke mode `auto` (lihat §10).
 
 ## 4. Constraints (hardware & sistem)
-- LED: 12 V **2835 60 LED/m, 4,8 W/m, 3 m** = 14,4 W, 1,2 A.
+- LED: **Surya SLS 50N DC, 5 m, 12 V, 60 LED/m, ≤12 W/m, biru**. 5 m = 60 W / 5 A;
+  3 m = 36 W / 3 A; 1,5 m = 18 W / 1,5 A. Untuk 1S: potong **1–1,5 m**; 3 m/5 m butuh
+  3S atau PSU 12 V. Warna biru untuk dekorasi; lampu darurat sebaiknya putih/CW/WW.
 - Baterai: **1S paralel** (3,7 V) + **boost 12 V** (output ≥3 A, input kuat).
 - Relay: **5 V 1-channel, optocoupler, kontak 10 A**; coil dari 5 V modul powerbank.
 - Fuse 3 A di jalur 12 V.
-- **INA219 bawaan (0,1 Ω, 2 A) bisa saturasi** saat LED 14,4 W menyala; arus sisi baterai 1S
-  ±4,5 A. Untuk angka akurat: INA226/shunt 0,05 Ω atau ukur cabang 12 V; tambah fuse/BMS sisi baterai.
+- **INA219 bawaan (0,1 Ω, 2 A) bisa saturasi** saat LED 18–36 W menyala; arus sisi baterai 1S
+  ±5–10 A. Untuk angka akurat: INA226/shunt 0,05 Ω atau ukur cabang 12 V; tambah fuse/BMS sisi baterai.
 - ESP32 DevKit; I2C INA219 tetap SDA21/SCL22.
 - **Relay IN → GPIO25**; **LDR → GPIO34** (ADC1, input-only).
 - LDR memakai pembagi: **3V3 → 10 kΩ → GPIO34 → LDR → GND**. **Gelap = LDR hambatan tinggi = nilai ADC tinggi.** (Jangan dibalik; versi LDR-di-atas membuat auto terbalik.)
