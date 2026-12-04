@@ -138,8 +138,10 @@ Data juga bisa dicek langsung di browser:
 - Kartu **Kontrol Lampu** di Beranda: mode **Auto (gelap)** / **Selalu ON** / **Selalu OFF**, plus
   slider **Ambang cahaya**. Perubahan hanya lewat PIN admin; alat menerapkannya dalam ±2 detik
   lewat response `/api/ingest`.
-- **LDR** di GPIO34: **3V3 – 10 kΩ – GPIO34 – LDR – GND**. Gelap = LDR hambatan tinggi =
-  nilai ADC tinggi. (Jangan dibalik: LDR di sisi 3V3 membuat logika auto terbalik.)
+- **Modul LDR LM393** di GPIO34: **VCC 3,3 V, GND, AO → GPIO34; DO tidak dipakai.**
+  Jangan beri 5 V (output AO/DO bisa 5 V dan merusak ESP32). Modul ini **AO tinggi saat terang,
+  rendah saat gelap**; firmware memakai `LDR_DARK_LOW = true` untuk itu. Potensiometer di modul
+  hanya memengaruhi DO (tidak dipakai); kalibrasi ambang lewat slider web.
 - **Relay** di GPIO25; relay 5 V optocoupler, kontak memutus +12 V LED. Jika modul relay aktif-LOW,
   ubah `RELAY_ACTIVE_LOW = true` di firmware (default `false` = aktif-HIGH).
 - Mode Auto: gelap → relay ON, terang → relay OFF, dengan histeresis 150. Ambang yang diizinkan

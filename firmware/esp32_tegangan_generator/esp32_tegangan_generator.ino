@@ -14,8 +14,9 @@
     INA219 SDA  -> ESP32 SDA_PIN
     INA219 SCL  -> ESP32 SCL_PIN
     INA219 VIN+ / VIN- -> keluaran turbin: Turbin + -> VIN+, VIN- -> Modul Cas input +
-    LDR         -> 3V3 -- 10k -- GPIO34 -- LDR -- GND
-                   (gelap = LDR hambatan tinggi = ADC tinggi)
+    LDR module  -> VCC 3V3, GND GND, AO -> GPIO34. DO tidak dipakai.
+                   JANGAN beri 5 V: output AO/DO bisa 5 V dan merusak ESP32.
+                   Modul LM393: AO tinggi saat terang, rendah saat gelap.
     Relay IN    -> GPIO25
     Relay VCC   -> 5 V (modul powerbank)
     Relay GND   -> GND (sama dengan ESP32)
@@ -73,6 +74,8 @@ const float I_MIN = -5.0;
 const float I_MAX = 5.0;
 const int LDR_HYSTERESIS = 150;
 const int LDR_THRESHOLD_DEFAULT = 1800;
+// Modul LM393: AO tinggi saat terang, rendah saat gelap. Set false jika kebalik.
+const bool LDR_DARK_LOW = true;
 
 Adafruit_INA219 ina219;   // alamat default 0x40
 bool inaSiap = false;
@@ -148,9 +151,14 @@ void applyLamp(int ldr) {
     lampOn = true;
   } else if (lampMode == "off") {
     lampOn = false;
+  } else if (LDR_DARK_LOW) {
+    // Modul LM393: terang = AO tinggi, gelap = AO rendah.
+    int onAt = max(ldrThreshold - LDR_HYSTERESIS, 0);
+    int offAt = min(ldrThreshold + LDR_HYSTERESIS, 4095);
+    if (ldr <= onAt) lampOn = true;
+    else if (ldr >= offAt) lampOn = false;
   } else {
-    // Gelap = nilai ADC tinggi (10k di atas, LDR ke GND). Clamp agar threshold
-    // di ujung rentang tidak membuat auto mustahil.
+    // LDR pasif: gelap = ADC tinggi.
     int onAt = min(ldrThreshold + LDR_HYSTERESIS, 4095);
     int offAt = max(ldrThreshold - LDR_HYSTERESIS, 0);
     if (ldr >= onAt) lampOn = true;

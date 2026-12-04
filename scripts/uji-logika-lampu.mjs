@@ -32,8 +32,8 @@ function filterSamples(samples) {
 }
 
 function ldrVoltage(rLdr) {
-  // 3V3 -> 10k -> GPIO34 -> LDR -> GND
-  return 3.3 * rLdr / (10000 + rLdr);
+  // Modul LM393: LDR ke VCC, 10k ke GND, AO di tengah.
+  return 3.3 * 10000 / (10000 + rLdr);
 }
 
 function clampThresholds(threshold, hysteresis = 150) {
@@ -58,9 +58,9 @@ check("beban lampu 4,5 A diterima", accepted.filter((s) => s.i > 4).length >= 18
 check("kembali idle setelah lampu", accepted[accepted.length - 1].i < 0.1, accepted[accepted.length - 1]);
 
 const dark = ldrVoltage(100000), light = ldrVoltage(1000);
-check("gelap (LDR 100k) > terang (LDR 1k)", dark > light, { dark, light });
-check("gelap melewati ambang 1800", (dark / 3.3) * 4095 >= 1800, dark);
-check("terang di bawah ambang 1800", (light / 3.3) * 4095 < 1800, light);
+check("modul LM393: gelap (100k) < terang (1k)", dark < light, { dark, light });
+check("gelap di bawah ambang 1800", (dark / 3.3) * 4095 < 1800, dark);
+check("terang di atas ambang 1800", (light / 3.3) * 4095 >= 1800, light);
 
 const high = clampThresholds(3900), low = clampThresholds(250);
 check("clamp atas: onAt <= 4095", high.onAt <= 4095, high);

@@ -33,7 +33,10 @@ Dosen meminta lampu LED 12 V menyala otomatis saat ruangan gelap, dan bisa dinya
   ditarik dari baterai/boost, **tidak lewat INA219**; tetap tambah fuse/BMS di sisi baterai.
 - ESP32 DevKit; I2C INA219 tetap SDA21/SCL22.
 - **Relay IN → GPIO25**; **LDR → GPIO34** (ADC1, input-only).
-- LDR memakai pembagi: **3V3 → 10 kΩ → GPIO34 → LDR → GND**. **Gelap = LDR hambatan tinggi = nilai ADC tinggi.** (Jangan dibalik; versi LDR-di-atas membuat auto terbalik.)
+- LDR memakai **modul LM393**: **VCC 3,3 V, GND, AO → GPIO34**; DO tidak dipakai.
+  Jangan beri 5 V. Modul ini **AO tinggi saat terang, rendah saat gelap**; firmware memakai
+  `LDR_DARK_LOW = true`. Potensiometer modul hanya memengaruhi DO (tidak dipakai); kalibrasi
+  ambang lewat slider web.
 - Relay active-low/high belum diketahui; firmware punya konstanta `RELAY_ACTIVE_LOW`.
 - Firmware ringkas mengirim tiap 2 detik dan menerima response JSON.
 
@@ -176,8 +179,8 @@ const int LDR_THRESHOLD_DEFAULT = 1800;
 
 ## 12. Open items (perlu tes hardware)
 - Relay module **active-low atau active-high**: tes; set `RELAY_ACTIVE_LOW` sesuai hasil.
-- Kalibrasi **threshold LDR** (250–3900) dan verifikasi nilai ADC gelap/terang di Serial Monitor.
-  Pembagi sudah diperbaiki: **3V3 → 10 kΩ → GPIO34 → LDR → GND** (gelap = tinggi).
+- Kalibrasi **threshold LDR** (250–3900) dan verifikasi nilai AO modul LM393 gelap/terang
+  di Serial Monitor: **VCC 3,3 V, GND, AO → GPIO34** (gelap = rendah).
 - Model/boost 12 V: pastikan output ≥3 A; ukur arus LED sebenarnya.
 - **INA219 bisa saturasi** jika arus turbin >2 A; ukur arus turbin dengan multimeter. LED 12 V
   berada di sisi baterai/boost, tidak lewat INA219; tambah fuse/BMS sisi baterai.

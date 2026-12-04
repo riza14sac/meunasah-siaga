@@ -52,7 +52,8 @@ export function LampControlCard() {
   }
 
   const offline = data !== null && (data.device?.online === false || data.reading === null);
-  const dark = ldr === null ? null : ldr >= thresholdDraft;
+  // Modul LM393: terang = AO tinggi, gelap = AO rendah.
+  const dark = ldr === null ? null : ldr <= thresholdDraft;
   const subtitle = !data
     ? "Memuat status…"
     : offline
@@ -129,7 +130,7 @@ export function LampControlCard() {
         </p>
       )}
       <p className="text-[11px] text-ink-muted">
-        Mode Auto: gelap → ON, terang → OFF. Nilai LDR {ldr ?? "—"} (gelap = angka tinggi).
+        Mode Auto: gelap → ON, terang → OFF. Nilai LDR {ldr ?? "—"} (modul LM393: gelap = angka rendah).
       </p>
     </Card>
   );
