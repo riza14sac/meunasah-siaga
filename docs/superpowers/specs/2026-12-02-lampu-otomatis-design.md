@@ -33,10 +33,10 @@ Dosen meminta lampu LED 12 V menyala otomatis saat ruangan gelap, dan bisa dinya
   ditarik dari baterai/boost, **tidak lewat INA219**; tetap tambah fuse/BMS di sisi baterai.
 - ESP32 DevKit; I2C INA219 tetap SDA21/SCL22.
 - **Relay IN → GPIO25**; **LDR → GPIO34** (ADC1, input-only).
-- LDR memakai **modul LM393**: **VCC 3,3 V, GND, AO → GPIO34**; DO tidak dipakai.
-  Jangan beri 5 V. Modul ini **AO tinggi saat terang, rendah saat gelap**; firmware memakai
-  `LDR_DARK_LOW = true`. Potensiometer modul hanya memengaruhi DO (tidak dipakai); kalibrasi
-  ambang lewat slider web.
+- LDR memakai **modul LM393**: **VCC 3,3 V, GND, AO → GPIO34, DO → GPIO27 (opsional)**.
+  Jangan beri 5 V. Modul ini **AO/DO tinggi saat terang, rendah saat gelap**; firmware memakai
+  `LDR_DARK_LOW = true`. Default `LDR_USE_DO = false`: kontrol lampu memakai AO + slider web.
+  `LDR_USE_DO = true` memakai DO + potensiometer (slider web tidak dipakai).
 - Relay active-low/high belum diketahui; firmware punya konstanta `RELAY_ACTIVE_LOW`.
 - Firmware ringkas mengirim tiap 2 detik dan menerima response JSON.
 
@@ -130,7 +130,8 @@ const int LDR_THRESHOLD_DEFAULT = 1800;
 - **Boot tanpa WiFi/server:** relay OFF selama ±2 detik, lalu masuk `auto` dengan `LDR_THRESHOLD_DEFAULT`. Tidak ada NVS; mode terakhir tidak disimpan setelah reboot.
 
 ### Loop
-- Baca LDR tiap ±500 ms (boleh rata-rata 5 sampel).
+- Baca LDR tiap ±500 ms (boleh rata-rata 5 sampel). DO (GPIO27) juga dibaca;
+  jika `LDR_USE_DO = true`, lampu mengikuti DO/potensiometer; AO tetap dikirim untuk tampilan.
 - Tentukan `lampOn`:
   - `on` → true; `off` → false.
   - `auto` → histeresis dengan clamp: `onAt = min(threshold + HYST, 4095)`, `offAt = max(threshold - HYST, 0)`; jika `ldr >= onAt` → ON; jika `ldr <= offAt` → OFF; selain itu tahan.

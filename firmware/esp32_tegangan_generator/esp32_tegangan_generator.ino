@@ -14,9 +14,10 @@
     INA219 SDA  -> ESP32 SDA_PIN
     INA219 SCL  -> ESP32 SCL_PIN
     INA219 VIN+ / VIN- -> keluaran turbin: Turbin + -> VIN+, VIN- -> Modul Cas input +
-    LDR module  -> VCC 3V3, GND GND, AO -> GPIO34. DO tidak dipakai.
+    LDR module  -> VCC 3V3, GND GND, AO -> GPIO34; DO -> GPIO27 (opsional).
                    JANGAN beri 5 V: output AO/DO bisa 5 V dan merusak ESP32.
-                   Modul LM393: AO tinggi saat terang, rendah saat gelap.
+                   Modul LM393: AO tinggi saat terang, rendah saat gelap;
+                   DO juga tinggi saat terang, rendah saat gelap.
     Relay IN    -> GPIO25
     Relay VCC   -> 5 V (modul powerbank)
     Relay GND   -> GND (sama dengan ESP32)
@@ -58,6 +59,7 @@ const int SCL_PIN = 22;
 
 const int RELAY_PIN = 25;
 const int LDR_PIN = 34;
+const int DO_PIN = 27;
 // Set true jika modul relay aktif-LOW (IN=LOW -> relay ON).
 // Set false jika modul relay aktif-HIGH. Ukur/tes sebelum dipakai.
 const bool RELAY_ACTIVE_LOW = false;
@@ -76,6 +78,11 @@ const int LDR_HYSTERESIS = 150;
 const int LDR_THRESHOLD_DEFAULT = 1800;
 // Modul LM393: AO tinggi saat terang, rendah saat gelap. Set false jika kebalik.
 const bool LDR_DARK_LOW = true;
+// false = kontrol lampu pakai AO + slider web (default).
+// true  = kontrol lampu pakai DO + potensiometer modul; slider web tidak dipakai.
+const bool LDR_USE_DO = false;
+// Level DO saat gelap. Modul LM393 umumnya LOW saat gelap; set HIGH jika kebalik.
+const bool DO_DARK_LEVEL = LOW;
 
 Adafruit_INA219 ina219;   // alamat default 0x40
 bool inaSiap = false;
@@ -91,6 +98,8 @@ bool bufInit = false;
 String lampMode = "auto";
 int ldrThreshold = LDR_THRESHOLD_DEFAULT;
 int ldrValue = 0;
+int doState = 1;
+bool doDark = false;
 bool lampOn = false;
 bool wifiDilaporkan = false;
 
@@ -151,6 +160,9 @@ void applyLamp(int ldr) {
     lampOn = true;
   } else if (lampMode == "off") {
     lampOn = false;
+  } else if (LDR_USE_DO) {
+    // Pakai DO + potensiometer modul; AO tetap dikirim untuk tampilan.
+    lampOn = doDark;
   } else if (LDR_DARK_LOW) {
     // Modul LM393: terang = AO tinggi, gelap = AO rendah.
     int onAt = max(ldrThreshold - LDR_HYSTERESIS, 0);
@@ -229,6 +241,7 @@ void setup() {
   Serial.println("\nMEUNASAH-SIAGA - monitor turbin + lampu otomatis");
 
   pinMode(LDR_PIN, INPUT);
+  pinMode(DO_PIN, INPUT);
   analogReadResolution(12);
   bootMs = millis();
 
@@ -269,6 +282,8 @@ void loop() {
   if (sekarang - terakhirLampu >= INTERVAL_LAMPU_MS) {
     terakhirLampu = sekarang;
     ldrValue = readLdr();
+    doState = digitalRead(DO_PIN);
+    doDark = (doState == DO_DARK_LEVEL);
     applyLamp(ldrValue);
   }
 
@@ -308,8 +323,8 @@ void loop() {
     float rataA = jumlahSampel > 0 ? jumlahA / jumlahSampel : 0;
 
     int kode = kirimKeWeb(rataV, rataA, ldrValue);
-    Serial.printf("V=%.3f V | I=%.1f mA | LDR=%d | lampu=%s | mode=%s | kirim: %d %s\n",
-                  rataV, rataA * 1000.0, ldrValue, lampOn ? "ON" : "OFF", lampMode.c_str(), kode,
+    Serial.printf("V=%.3f V | I=%.1f mA | LDR=%d | DO=%d | lampu=%s | mode=%s | kirim: %d %s\n",
+                  rataV, rataA * 1000.0, ldrValue, doState, lampOn ? "ON" : "OFF", lampMode.c_str(), kode,
                   (kode >= 200 && kode < 300) ? "OK" : "GAGAL");
 
     jumlahV = 0;
